@@ -5,7 +5,7 @@ Upstreamable (ESP-motivated).
 
 - Map WANT_READ in SSLi_write; map NET_SEND_FAILED+ENOMEM/ENOBUFS to WANT_WRITE.
 - Run Client_janitor before Client_getfds so poll never sees closed fds.
-- Check accept() < 0 before using the fd.
+- (accept() < 0 check dropped: upstream #292 in v0.6.0 handles it.)
 
 diff --git a/src/ssli_mbedtls4.c b/src/ssli_mbedtls4.c
 --- a/src/ssli_mbedtls4.c
@@ -72,14 +72,3 @@ diff --git a/src/server.c b/src/server.c
  		rc = poll(pollfds, clientcount + nofServerSocks, timeout);
  		if (rc == 0) {
  			/* Poll timed out, do maintenance */
-@@ -178,6 +180,10 @@
- 				int tcpfd;
- 				uint32_t addrlen = sizeof(struct sockaddr_storage);
- 				tcpfd = accept(pollfds[i].fd, (struct sockaddr *)&remote, &addrlen);
-+				if (tcpfd < 0) {
-+					Log_warn("accept failed: %s", strerror(errno));
-+					continue;
-+				}
- 				fcntl(tcpfd, F_SETFL, O_NONBLOCK);
- 				setsockopt(tcpfd, IPPROTO_TCP, TCP_NODELAY, (char *) &on, sizeof(int));
- 				char *addressString = Util_addressToString(&remote);

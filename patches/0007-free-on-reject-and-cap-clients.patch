@@ -28,30 +28,7 @@ diff --git a/src/client.c b/src/client.c
  		if (Timer_isElapsed(&c->lastActivity, 1000000LL * INACTIVITY_TIMEOUT)) {
  			/* No activity from client - assume it is lost and close. */
  			Log_info_client(c, "Timeout, closing.");
-@@ -187,6 +195,22 @@
- 		return -1;
- 	}
- 
-+	/* pollfds budgets MAX + 1 "connecting that will be disconnected". */
-+	if (Client_count() > getIntConf(MAX_CLIENTS)) {
-+		client_t *c = NULL;
-+		/* Prefer reclaiming reject-grace or unfinished TLS over dropping TCP. */
-+		while ((c = Client_iterate(&c)) != NULL) {
-+			if (c->shutdown_wait || !c->SSLready) {
-+				Client_free(c);
-+				break;
-+			}
-+		}
-+		if (Client_count() > getIntConf(MAX_CLIENTS)) {
-+			Log_info("Server full (%d clients), dropping TCP", Client_count());
-+			return -1;
-+		}
-+	}
-+
- 	newclient = Memory_safeCalloc(1, sizeof(client_t));
- 
- 	newclient->tcpfd = fd;
-@@ -256,6 +280,13 @@
+@@ -256,6 +264,13 @@
  	list_del(&client->node);
  	if (client->ssl)
  		SSLi_free(client->ssl);
@@ -65,7 +42,7 @@ diff --git a/src/client.c b/src/client.c
  	close(client->tcpfd);
  	clientcount--;
  	if (client->release)
-@@ -278,6 +309,46 @@
+@@ -278,6 +293,46 @@
  	client->shutdown_wait = true;
  }
  
@@ -112,7 +89,7 @@ diff --git a/src/client.c b/src/client.c
  void Client_disconnect_all(void)
  {
  	struct dlist *itr, *save;
-@@ -308,24 +379,64 @@
+@@ -308,24 +363,64 @@
  {
  	int rc;
  
@@ -183,7 +160,7 @@ diff --git a/src/client.c b/src/client.c
  	}
  
  	do {
-@@ -362,8 +466,21 @@
+@@ -362,8 +450,21 @@
  				/* pass messsage to handler */
  				if (msg)
  					Mh_handle_message(client, msg);
@@ -206,7 +183,7 @@ diff --git a/src/client.c b/src/client.c
  				client->rxcount = client->msgsize = 0;
  			}
  		} else /* rc <= 0 */ {
-@@ -377,7 +494,7 @@
+@@ -377,7 +478,7 @@
  			else if (SSLi_get_error(client->ssl, rc) == SSLI_ERROR_ZERO_RETURN ||
  				SSLi_get_error(client->ssl, rc) == 0) {
  				Log_info_client(client, "Connection closed by peer");
@@ -215,7 +192,7 @@ diff --git a/src/client.c b/src/client.c
  				return 0;
  			}
  			else {
-@@ -429,6 +546,18 @@
+@@ -429,6 +530,18 @@
  		Log_debug("Client_write: readBlockedOnWrite == true");
  		return Client_read(client);
  	}
@@ -234,7 +211,7 @@ diff --git a/src/client.c b/src/client.c
  	rc = SSLi_write(client->ssl, &client->txbuf[client->txcount], client->txsize - client->txcount);
  	if (rc > 0) {
  		client->txcount += rc;
-@@ -453,6 +582,10 @@
+@@ -453,6 +566,10 @@
  			else {
  				Log_info_client(client, "SSL error: %d - Closing connection.", SSLi_get_error(client->ssl, rc));
  			}
@@ -245,7 +222,7 @@ diff --git a/src/client.c b/src/client.c
  			Client_close(client);
  			return -1;
  		}
-@@ -464,6 +597,7 @@
+@@ -464,6 +581,7 @@
  		client->txQueueCount--;
  		Client_send_message(client, msg);
  	}
@@ -253,7 +230,7 @@ diff --git a/src/client.c b/src/client.c
  	return 0;
  }
  
-@@ -479,10 +613,8 @@
+@@ -479,10 +597,8 @@
  
  int Client_send_message(client_t *client, message_t *msg)
  {
