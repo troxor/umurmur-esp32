@@ -2,6 +2,8 @@
 
 This project patches the latest release of [umurmur/umurmur](https://github.com/umurmur/umurmur) for ESP32 compatibility.
 
+For layering, the patch queue, and boot flow, see **[docs/architecture.md](docs/architecture.md)**.
+
 ## Requirements
 
 - ESP32 or ESP32-S3 SoC microcontroller
