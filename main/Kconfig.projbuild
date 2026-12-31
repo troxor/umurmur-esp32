@@ -3,7 +3,15 @@ menu "uMurmur ESP"
     config UMURMUR_MAX_USERS
         int "Max Mumble users"
         range 1 8
+        default 8 if IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32S31
+        default 6 if IDF_TARGET_ESP32C6
+        default 3 if IDF_TARGET_ESP32C61
+        default 2 if IDF_TARGET_ESP32C2
         default 4
+        help
+          Default follows the chip from idf.py set-target:
+          2 on C2, 3 on C61, 4 on ESP32/S2/C3/C5, 6 on C6, 8 on S3/S31.
+          Each connected user holds about 29 KB. The socket budget caps this at 8.
 
     config UMURMUR_MAX_BANDWIDTH
         int "Max bandwidth (bits/s)"
